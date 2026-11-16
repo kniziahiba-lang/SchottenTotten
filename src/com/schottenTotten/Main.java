@@ -2,19 +2,19 @@ package com.schottenTotten;
 
 import com.schottenTotten.model.Carte;
 import com.schottenTotten.model.Couleur;
+import com.schottenTotten.model.Joueur;
 
 public class Main {
 
     public static void main(String[] args) {
 
-        Carte carte1 = new Carte(7, Couleur.ROUGE);
-        Carte carte2 = new Carte(3, Couleur.BLEU);
+        Joueur joueur1 = new Joueur("Alice");
 
-        System.out.println(carte1);
-        System.out.println(carte2);
+        System.out.println(joueur1);
 
-        System.out.println(
-            "Valeur : " + carte1.getValeur()
-        );
+        System.out.println("Nom : " + joueur1.getNom());
+        System.out.println("Main : " + joueur1.getMain());
+        System.out.println("Bornes gagnées : "
+                + joueur1.getNombreBornesGagnees());
     }
 }
