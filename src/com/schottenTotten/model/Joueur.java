@@ -12,7 +12,24 @@ public class Joueur {
         this.nom = nom;
         this.main = new ArrayList<>();
         this.nombreBornesGagnees = 0;
+    } 
+    
+    public void recevoirCarte( Carte carte){
+        main.add(carte);
     }
+
+
+
+    // remove : suppr la carte située à l'indice index
+    // et ret la carte suppr
+
+    public Carte jouerCarte(int index) {
+    if (index < 0 || index >= main.size()) {
+        throw new IllegalArgumentException("Indice invalide !");
+    }
+
+    return main.remove(index);
+}
 
     public String getNom() {
         return nom;
