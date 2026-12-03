@@ -1,23 +1,18 @@
-
 package com.schottenTotten.controller;
 
+import com.schottenTotten.model.Borne;
 import com.schottenTotten.model.Carte;
 import com.schottenTotten.model.Combinaison;
-import com.schottenTotten.model.Borne;
+import com.schottenTotten.model.Couleur;
 import com.schottenTotten.model.Joueur;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
-
 public class RegleDuJeu {
-
-    // Les différents types de combinaisons possibles
     public enum TypeCombinaison {
-        SUITE_COULEUR(5),
-        BRELAN(4),
-        COULEUR(3),
-        SUITE(2),
-        SOMME(1);
+        SUITE_COULEUR(5), BRELAN(4), COULEUR(3), SUITE(2), SOMME(1);
 
         private final int force;
 
@@ -30,173 +25,139 @@ public class RegleDuJeu {
         }
     }
 
-    // Identifie le type d'une combinaison de trois cartes
     public TypeCombinaison determinerType(Combinaison combinaison) {
-
         if (combinaison == null) {
-            throw new IllegalArgumentException(
-                "La combinaison ne peut pas être nulle."
-            );
+            throw new IllegalArgumentException("La combinaison ne peut pas être nulle.");
         }
-
-        if (!combinaison.estComplete()) {
-            throw new IllegalStateException(
-                "La combinaison doit contenir trois cartes."
-            );
-        }
-
-        List<Carte> cartes = combinaison.getCartes();
-
-        // Vérifier si les trois cartes ont la même couleur
-        boolean memeCouleur =
-            cartes.get(0).getCouleur().equals(cartes.get(1).getCouleur())
-            && cartes.get(1).getCouleur().equals(cartes.get(2).getCouleur());
-
-        // Vérifier si les trois cartes ont la même valeur
-        boolean memeValeur =
-            cartes.get(0).getValeur() == cartes.get(1).getValeur()
-            && cartes.get(1).getValeur() == cartes.get(2).getValeur();
-
-        // Récupérer les valeurs et les trier
-        int[] valeurs = {
-            cartes.get(0).getValeur(),
-            cartes.get(1).getValeur(),
-            cartes.get(2).getValeur()
-        };
-
-        java.util.Arrays.sort(valeurs);
-
-        // Vérifier si les valeurs sont consécutives
-        boolean suite =
-            valeurs[1] == valeurs[0] + 1
-            && valeurs[2] == valeurs[1] + 1;
-
-        // Identifier la combinaison selon son ordre de puissance
-        if (memeCouleur && suite) {
-            return TypeCombinaison.SUITE_COULEUR;
-        }
-
-        if (memeValeur) {
-            return TypeCombinaison.BRELAN;
-        }
-
-        if (memeCouleur) {
-            return TypeCombinaison.COULEUR;
-        }
-
-        if (suite) {
-            return TypeCombinaison.SUITE;
-        }
-
-        return TypeCombinaison.SOMME;
+        return TypeCombinaison.valueOf(combinaison.getType().name());
     }
 
-    // Compare deux combinaisons
-    // Retourne :
-    // 1 si la première est plus forte
-    // -1 si la deuxième est plus forte
-    // 0 si elles sont équivalentes
-
-    public int comparerCombinaisons(
-        Combinaison combinaison1,
-        Combinaison combinaison2
-    ) {
-
-        TypeCombinaison type1 = determinerType(combinaison1);
-        TypeCombinaison type2 = determinerType(combinaison2);
-
-        // Comparer les catégories de combinaisons
-        int comparaisonForce = Integer.compare(
-            type1.getForce(),
-            type2.getForce()
-        );
-
-        if (comparaisonForce != 0) {
-            return comparaisonForce;
-        }
-
-        // Si les catégories sont identiques, comparer les sommes
-        return Integer.compare(
-            combinaison1.calculerSomme(),
-            combinaison2.calculerSomme()
-        );
+    public int comparerCombinaisons(Combinaison premiere, Combinaison seconde) {
+        determinerType(premiere);
+        determinerType(seconde);
+        return premiere.comparer(seconde);
     }
 
-    public Joueur determinerGagnant(Borne borne) {
-
-        if (borne == null) {
-            throw new IllegalArgumentException(
-                "La borne ne peut pas être nulle."
-            );
+    boolean peutRevendiquer(BorneJeu borne, int cote, List<Carte> clansNonVisibles) {
+        if (borne.gagnant() != null || !borne.complete(cote)) {
+            return false;
         }
-
-        if (borne.estRemportee()) {
-            return borne.getJoueurGagnant();
+        int autreCote = 1 - cote;
+        int score = scoreFormationComplete(borne, cote);
+        if (borne.complete(autreCote)) {
+            int autreScore = scoreFormationComplete(borne, autreCote);
+            return score > autreScore || (score == autreScore
+                    && borne.ordreCompletion(cote) < borne.ordreCompletion(autreCote));
         }
+        // Une égalité future laisse la borne au côté qui l'a déjà complétée.
+        return !peutBattre(new ArrayList<>(borne.cartes(autreCote)), clansNonVisibles,
+                0, borne.capacite(), borne.colinMaillard(), score);
+    }
 
-        if (!borne.estComplete()) {
-            throw new IllegalStateException(
-                "Les deux combinaisons doivent être complètes."
-            );
+    private int scoreFormationComplete(BorneJeu borne, int cote) {
+        List<Carte> cartes = borne.cartes(cote);
+        if (cartes.size() == 3 && !borne.colinMaillard()
+                && cartes.stream().noneMatch(CarteTactique.class::isInstance)) {
+            Combinaison combinaison = new Combinaison(cartes);
+            return 100 * combinaison.getType().getForce() + combinaison.getSomme();
         }
+        return meilleurScore(cartes, borne.colinMaillard(), 0, 0, new int[cartes.size()]);
+    }
 
-        int resultat = comparerCombinaisons(
-            borne.getCombinaisonJoueur1(),
-            borne.getCombinaisonJoueur2()
-        );
-
-        Joueur gagnant;
-
-        if (resultat > 0) {
-            gagnant = borne.getJoueur1();
-
-        } else if (resultat < 0) {
-            gagnant = borne.getJoueur2();
-
-        } else {
-            // Égalité : départage selon l'ordre de complétion
-            if (borne.getOrdreCompletionJoueur1()
-                    < borne.getOrdreCompletionJoueur2()) {
-                gagnant = borne.getJoueur1();
-            } else {
-                gagnant = borne.getJoueur2();
+    private boolean peutBattre(List<Carte> formation, List<Carte> disponibles, int debut,
+            int capacite, boolean sommeSeule, int score) {
+        int manque = capacite - formation.size();
+        if (manque == 0) {
+            return meilleurScore(formation, sommeSeule, 0, 0, new int[capacite]) > score;
+        }
+        for (int i = debut; i <= disponibles.size() - manque; i++) {
+            formation.add(disponibles.get(i));
+            boolean bat = peutBattre(formation, disponibles, i + 1, capacite, sommeSeule, score);
+            formation.remove(formation.size() - 1);
+            if (bat) {
+                return true;
             }
         }
-
-        borne.attribuerBorne(gagnant);
-        return gagnant;
+        return false;
     }
 
-
-
-    public boolean verifierVictoire(Joueur joueur, List<Borne> bornes) {
-
-        if (joueur == null || bornes == null) {
-            throw new IllegalArgumentException(
-                "Le joueur et la liste des bornes ne peuvent pas être nuls."
-            );
+    // Une carte Clan est codée par (couleur * 9 + valeur - 1).
+    private int meilleurScore(List<Carte> cartes, boolean sommeSeule, int index,
+            int somme, int[] formation) {
+        if (index == cartes.size()) {
+            return sommeSeule ? somme : 100 * force(formation) + somme;
+        }
+        Carte carte = cartes.get(index);
+        if (!(carte instanceof CarteTactique tactique)) {
+            formation[index] = code(carte);
+            return meilleurScore(cartes, sommeSeule, index + 1, somme + carte.getValeur(), formation);
         }
 
-        int nombreBornes = 0;
+        int min = tactique.type() == CarteTactique.Type.ESPION ? 7 : 1;
+        int max = switch (tactique.type()) {
+            case ESPION -> 7;
+            case PORTE_BOUCLIER -> 3;
+            case JOKER -> 9;
+            default -> throw new IllegalArgumentException("Cette tactique ne forme pas une troupe.");
+        };
+        int meilleur = 0;
+        for (Couleur couleur : Couleur.values()) {
+            for (int valeur = min; valeur <= max; valeur++) {
+                formation[index] = couleur.ordinal() * 9 + valeur - 1;
+                meilleur = Math.max(meilleur,
+                        meilleurScore(cartes, sommeSeule, index + 1, somme + valeur, formation));
+            }
+        }
+        return meilleur;
+    }
+
+    static int code(Carte carte) {
+        return carte.getCouleur().ordinal() * 9 + carte.getValeur() - 1;
+    }
+
+    private int force(int[] formation) {
+        int[] valeurs = new int[formation.length];
+        int couleur = formation[0] / 9;
+        boolean memeCouleur = true;
+        boolean memeValeur = true;
+        for (int i = 0; i < formation.length; i++) {
+            valeurs[i] = formation[i] % 9;
+            memeCouleur &= formation[i] / 9 == couleur;
+            memeValeur &= valeurs[i] == valeurs[0];
+        }
+        Arrays.sort(valeurs);
+        boolean suite = true;
+        for (int i = 1; i < valeurs.length; i++) {
+            suite &= valeurs[i] == valeurs[0] + i;
+        }
+        if (suite && memeCouleur) {
+            return TypeCombinaison.SUITE_COULEUR.getForce();
+        }
+        if (memeValeur) {
+            return TypeCombinaison.BRELAN.getForce();
+        }
+        if (memeCouleur) {
+            return TypeCombinaison.COULEUR.getForce();
+        }
+        return suite ? TypeCombinaison.SUITE.getForce() : TypeCombinaison.SOMME.getForce();
+    }
+
+    public boolean verifierVictoire(Joueur joueur, List<? extends Borne> bornes) {
+        if (joueur == null || bornes == null) {
+            throw new IllegalArgumentException("Le joueur et les bornes sont obligatoires.");
+        }
+        int total = 0;
         int consecutives = 0;
-
         for (Borne borne : bornes) {
-
-            if (borne.getJoueurGagnant() == joueur) {
-                nombreBornes++;
-                consecutives++;
-
-                if (consecutives == 3) {
+            if (borne instanceof BorneJeu borneJeu && borneJeu.gagnant() == joueur) {
+                total++;
+                if (++consecutives == 3 || total == 5) {
                     return true;
                 }
-
             } else {
                 consecutives = 0;
             }
         }
-
-        return nombreBornes >= 5;
+        return false;
     }
-
-
 }
