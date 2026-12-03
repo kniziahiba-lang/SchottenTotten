@@ -42,7 +42,9 @@ public class Joueur {
     public int getNombreBornesGagnees() {
         return nombreBornesGagnees;
     }
-
+    public void incrementerBornesGagnees() {
+    nombreBornesGagnees++;
+}
     @Override
     public String toString() {
         return nom + " " + main + " " + nombreBornesGagnees;
