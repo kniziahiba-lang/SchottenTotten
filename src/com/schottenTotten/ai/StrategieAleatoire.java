@@ -4,20 +4,24 @@ import com.schottenTotten.model.Carte;
 import com.schottenTotten.model.Joueur;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class StrategieAleatoire implements StrategieIA{//pour founir la methode definie dans strategieIA 
-    @Override // pour realiser la methode choisi par startaegieIA
-    public Carte choisirCarte(Joueur joueur){
-        if (joueur==null){//si le nom du joueurIA n'est pas encore definie
-            throw new IllegalArgumentException("le robot doit avoir un nom");
+public class StrategieAleatoire implements StrategieIA {
+    @Override
+    public Carte choisirCarte(Joueur joueur) {
+        Objects.requireNonNull(joueur, "Le joueur est obligatoire.");
+        if (joueur.getMain().isEmpty()) {
+            throw new IllegalStateException("Le joueur n'a aucune carte en main.");
         }
-        List<Carte> cartes=joueur.getMain(); //pour pouvoir avoir  la main sur les cartes 
-        if (cartes.isEmpty()){
-            throw new IllegalStateException("la liste des cartes est vides");
+        return choisirParmi(joueur.getMain());
+    }
+
+    @Override
+    public <T> T choisirParmi(List<T> options) {
+        if (options.isEmpty()) {
+            throw new IllegalArgumentException("Il faut au moins une option.");
         }
-        int indice= ThreadLocalRandom.current().nextInt(cartes.size());
-        return cartes.get(indice);
-        
+        return options.get(ThreadLocalRandom.current().nextInt(options.size()));
     }
 }
